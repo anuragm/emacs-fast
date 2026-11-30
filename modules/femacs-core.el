@@ -193,6 +193,20 @@ buffer is not visiting a file."
 (setq-default tramp-persistency-file-name
               (concat user-emacs-directory "private/tramp-connection-history"))
 
+;; Helm runs its candidate updates inside `while-no-input'.  A keystroke
+;; arriving mid-command aborts Tramp after it has sent a command but before
+;; it has read the reply, which desyncs the connection and produces errors
+;; like "`tramp_stat_file_attributes ...' returns with error".  Make remote
+;; operations uninterruptible by input.
+(defun femacs--tramp-ignore-throw-on-input (orig-fn &rest args)
+  "Call ORIG-FN with ARGS while ignoring `throw-on-input'."
+  (let ((throw-on-input nil))
+    (apply orig-fn args)))
+
+(with-eval-after-load 'tramp
+  (advice-add 'tramp-file-name-handler :around
+              #'femacs--tramp-ignore-throw-on-input))
+
 ;; Move default location of network security file.
 (setq-default nsm-settings-file
               (concat user-emacs-directory "private/network-security.data"))
